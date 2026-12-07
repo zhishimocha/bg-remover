@@ -609,7 +609,10 @@ function acceptBatchFiles(files) {
   renderBatch();
 }
 
+const batchPreviewUrls=new Map();
+function batchPreviewUrl(it){if(!it.blob)return '';let entry=batchPreviewUrls.get(it.id);if(entry?.blob!==it.blob){if(entry)URL.revokeObjectURL(entry.url);entry={blob:it.blob,url:URL.createObjectURL(it.blob)};batchPreviewUrls.set(it.id,entry);}return entry.url;}
 function renderBatch() {
+  for(const [id,entry] of batchPreviewUrls){if(!state.batch.items.some(it=>it.id===id&&it.blob===entry.blob)){URL.revokeObjectURL(entry.url);batchPreviewUrls.delete(id);}}
   const q = state.batch;
   els.batchStats.textContent = `共 ${q.items.length} · 待处理 ${queueStats(q).pending} · 失败 ${queueStats(q).failed}`;
   els.batchBarFill.style.width = overallProgress(q) + '%';
@@ -631,11 +634,12 @@ function renderBatch() {
       const delBtn = it.status !== STATUS.PROCESSING
         ? `<button class="btn small ghost" data-act="remove" title="删除">✕</button>` : '';
       return `<li data-id="${id}">
+        ${it.status === STATUS.DONE && it.blob ? `<button class="batch-thumb" data-act="preview" aria-label="预览成品"><img src="${batchPreviewUrl(it)}" alt="成品预览" loading="lazy"></button>` : ''}
         <span class="name" title="${fileName}">${fileName}</span>
         <div class="mini-bar"><div style="width:${pct}%"></div></div>
         <span class="badge ${cls}">${labelOf(it.status)}</span>
         ${err}
-        ${retryBtn}${delBtn}
+        ${it.status === STATUS.DONE && it.blob ? `<button class="btn small ghost" data-act="download">下载</button>` : ''}${retryBtn}${delBtn}
       </li>`;
     })
     .join('');
@@ -744,6 +748,12 @@ els.batchList.addEventListener('click', async (e) => {
   const li = btn.closest('li');
   if (!li) return;
   const id = li.dataset.id;
+  if(btn.dataset.act==='preview'||btn.dataset.act==='download'){
+    const it=state.batch.items.find(x=>x.id===id);if(!it?.blob)return;
+    if(btn.dataset.act==='preview'){$('batchPreviewImg').src=batchPreviewUrl(it);$('batchPreviewTitle').textContent=it.fileName;$('batchPreviewDialog').showModal();}
+    else{const a=document.createElement('a');a.href=batchPreviewUrl(it);a.download=cutoutFileName(it.fileName,it.blob.type);a.click();}
+    return;
+  }
   if (btn.dataset.act === 'remove') {
     state.batch = removeItem(state.batch, id);
     renderBatch();
@@ -948,3 +958,6 @@ function straightenSubject(src){
  const r=angle*Math.PI/180,c=document.createElement('canvas');c.width=Math.ceil(Math.abs(src.width*Math.cos(r))+Math.abs(src.height*Math.sin(r)));c.height=Math.ceil(Math.abs(src.width*Math.sin(r))+Math.abs(src.height*Math.cos(r)));const ctx=c.getContext('2d');ctx.translate(c.width/2,c.height/2);ctx.rotate(r);ctx.drawImage(src,-src.width/2,-src.height/2);return c;
 }
 $('rotationAdjust').addEventListener('input',()=>{$('rotationVal').textContent=$('rotationAdjust').value+'°';});
+
+$('batchPreviewClose').addEventListener('click',()=>$('batchPreviewDialog').close());
+$('batchPreviewDialog').addEventListener('close',()=>$('batchPreviewImg').removeAttribute('src'));
