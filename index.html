@@ -23,11 +23,11 @@
   <section class="card controls">
     <label>模型
       <select id="modelSelect">
-        <option value="isnet_fp16" selected>isnet_fp16 · 高精度（约80MB）</option>
-        <option value="isnet_quint8">isnet_quint8 · 快速（约40MB）</option>
-        <option value="isnet">isnet · 原始精度（约80MB）</option>
-        <option value="medium">medium · 库默认</option>
-        <option value="small">small · 轻量</option>
+        <option value="isnet_fp16">精细模式（约80MB）</option>
+        <option value="isnet_quint8" selected>快速模式（约40MB）</option>
+        <option value="isnet">原始精度（约80MB）</option>
+        <option value="medium">标准模式</option>
+        <option value="small">轻量模式</option>
         <option value="__custom__">自定义 ONNX URL…</option>
       </select>
     </label>
@@ -90,7 +90,7 @@
       <span id="qualityVal">0.90</span>
     </div>
     <div id="colorRow" class="row">
-      <label class="check"><input type="checkbox" id="applyBgCheck"> 换底色</label>
+      <label class="check"><input type="checkbox" id="applyBgCheck" checked> 换底色</label>
       <select id="bgKindSelect" class="hidden" style="background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:3px 6px;">
         <option value="color">纯色</option>
         <option value="gradient">渐变</option>
@@ -181,7 +181,7 @@
 
     <!-- 贴纸效果 -->
     <section id="fxBar" class="card controls editor hidden">
-      <label class="check"><input type="checkbox" id="strokeToggle" checked> 描边</label>
+      <label class="check"><input type="checkbox" id="strokeToggle"> 描边</label>
       <div class="row">
         颜色 <input type="color" id="strokeColor" value="#ffffff">
       </div>
