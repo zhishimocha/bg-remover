@@ -26,14 +26,14 @@ const els = {
   resultCanvas: $('resultCanvas'),
   resultPlaceholder: $('resultPlaceholder'),
   resultWrap: $('resultWrap'),
-  brushCursor: $('brushCursor'),
-  editorBar: $('editorBar'),
-  toolRestore: $('toolRestore'),
-  toolErase: $('toolErase'),
-  brushSize: $('brushSize'),
-  brushSizeVal: $('brushSizeVal'),
-  undoBtn: $('undoBtn'),
-  resetEditBtn: $('resetEditBtn'),
+
+
+
+
+
+
+
+
   fxBar: $('fxBar'),
   strokeToggle: $('strokeToggle'),
   strokeColor: $('strokeColor'),
@@ -63,7 +63,7 @@ const els = {
   processBtn: $('processBtn'),
   downloadBtn: $('downloadBtn'),
   resetBtn: $('resetBtn'),
-  redoBtn: $('redoBtn'),
+
   customModelRow: $('customModelRow'),
   modelUrl: $('modelUrl'),
   probeModelBtn: $('probeModelBtn'),
@@ -111,9 +111,9 @@ const state = {
   fileName: '',
   sourceUrl: null,
   aiBlob: null,         // AI 原始输出（透明 PNG）
-  originalBitmap: null, // 原图位图，供「恢复」笔刷取像素
-  undoStack: [],
-  redoStack: [],
+
+
+
   editCanvas: document.createElement('canvas'), // 可修整的编辑画布（原始尺寸）
   batch: createQueue(), // 批量队列
   bgImageBitmap: null,  // 自定义背景图位图
@@ -243,10 +243,10 @@ function acceptFile(file) {
   state.file = file;
   state.fileName = stripExt(file.name);
   state.aiBlob = null;
-  state.undoStack = [];
-  state.redoStack = [];
-  state.originalBitmap?.close?.();
-  state.originalBitmap = null;
+
+
+
+
 
   if (state.sourceUrl) URL.revokeObjectURL(state.sourceUrl);
   state.sourceUrl = URL.createObjectURL(file);
@@ -256,7 +256,7 @@ function acceptFile(file) {
   els.resultCanvas.width = els.resultCanvas.height = 0;
   state.editCanvas.width = state.editCanvas.height = 0;
   els.resultPlaceholder.style.display = '';
-  els.editorBar.classList.add('hidden');
+
   els.timing.textContent = '';
   els.downloadBtn.disabled = true;
   els.processBtn.disabled = false;
@@ -294,10 +294,10 @@ els.processBtn.addEventListener('click', async () => {
     const blob = await removeBackground(state.file, config);
     stopElapsed();
     state.aiBlob = blob;
-    state.undoStack = [];
-    state.redoStack = [];
-    state.originalBitmap?.close?.();
-    state.originalBitmap = await createImageBitmap(state.file);
+
+
+
+
     els.downloadBtn.disabled = false;
     await renderResult();
     els.timing.textContent = `${((performance.now() - t0) / 1000).toFixed(1)}s`;
@@ -316,43 +316,20 @@ els.processBtn.addEventListener('click', async () => {
 async function renderResult() {
   const bmp = await createImageBitmap(state.aiBlob);
   const ec = state.editCanvas;
+  boundsCache.delete(ec);
   ec.width = bmp.width;
   ec.height = bmp.height;
   ec.getContext('2d').drawImage(bmp, 0, 0);
   bmp.close?.();
   els.resultCanvas.classList.remove('hidden');
   els.resultPlaceholder.style.display = 'none';
-  syncPreviewBg();
-  syncEditor();
   refreshDisplay();
 }
 
 /* 根据背景类型同步预览底色（CSS 背景：纯色 / 渐变 / 图片 cover）。 */
 function syncPreviewBg() {
-  const isFg = els.outType.value === 'foreground';
-  const want = isFg && (els.applyBg.checked || els.format.value === 'image/jpeg');
-  if (!want) {
-    els.resultWrap.style.background = '';
-    return;
-  }
-  const kind = els.bgKindSelect.value;
-  if (kind === 'color') {
-    els.resultWrap.style.background = els.bgColor.value;
-  } else if (kind === 'gradient') {
-    const f = els.bgGradFrom.value;
-    const t = els.bgGradTo.value;
-    els.resultWrap.style.background = `linear-gradient(135deg, ${f}, ${t})`;
-  } else if (kind === 'image') {
-    if (state.bgImageBitmap) {
-      els.resultWrap.style.background = `center/cover no-repeat url(${state.bgImageUrl})`;
-    } else {
-      els.resultWrap.style.background = '';
-    }
-  } else {
-    els.resultWrap.style.background = '';
-  }
+  refreshDisplay();
 }
-
 function syncBgKindVisibility() {
   const k = els.bgKindSelect.value;
   els.bgColor.classList.toggle('hidden', k !== 'color');
@@ -362,295 +339,43 @@ function syncBgKindVisibility() {
   els.bgImageName.classList.toggle('hidden', k !== 'image' || !state.bgImageBitmap);
 }
 
-function syncEditor() {
-  const show = !!state.aiBlob && els.outType.value === 'foreground';
-  els.editorBar.classList.toggle('hidden', !show);
-  els.fxBar.classList.toggle('hidden', !show);
-  els.resultCanvas.classList.toggle('editing', show);
-  els.undoBtn.disabled = state.undoStack.length === 0;
-  els.redoBtn.disabled = state.redoStack.length === 0;
-  if (!show) hideBrushCursor();
+
+function dimensions(src) {
+ const v=els.sizePresetSelect.value;
+ const fixed={295:[295,413],413:[413,579]};
+ if(v==='custom') return ['customW','customH'].map(id=>Math.max(1,Math.min(4096,Math.round(Number($(id).value)||1080))));
+ if(v.includes('x')) return v.split('x').map(Number);
+ return fixed[v] || (v?[Number(v),Number(v)]:[src.width,src.height]);
 }
-
-/* ---------- 贴纸效果（描边 / 投影） ---------- */
-function buildSilhouette(src) {
-  const s = document.createElement('canvas');
-  s.width = src.width;
-  s.height = src.height;
-  const sc = s.getContext('2d');
-  sc.drawImage(src, 0, 0);
-  sc.globalCompositeOperation = 'source-in';
-  sc.fillStyle = els.strokeColor.value;
-  sc.fillRect(0, 0, s.width, s.height);
-  return s;
+const boundsCache=new WeakMap();
+function bounds(src) {
+ const cached=boundsCache.get(src); if(cached)return cached;
+ const c=document.createElement('canvas');c.width=src.width;c.height=src.height;
+ const ctx=c.getContext('2d');ctx.drawImage(src,0,0);
+ const d=ctx.getImageData(0,0,c.width,c.height).data;
+ let l=c.width,t=c.height,r=-1,b=-1;
+ for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(d[(y*c.width+x)*4+3]>16){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);}
+ const result=r<0?[0,0,c.width,c.height]:[l,t,r-l+1,b-t+1];boundsCache.set(src,result);return result;
 }
-
-/* 用彩色剪影沿圆周多次盖章，得到膨胀描边 */
-function drawOutline(ctx, src) {
-  const m = Math.min(src.width, src.height);
-  const w = (Number(els.strokeWidth.value) / 100) * m;
-  if (w < 1) return;
-  const sil = buildSilhouette(src);
-  const steps = Math.max(20, Math.min(48, Math.ceil(w * 3)));
-  for (const r of [w, w * 0.5]) {
-    for (let i = 0; i < steps; i++) {
-      const a = (i / steps) * Math.PI * 2;
-      ctx.drawImage(sil, Math.cos(a) * r, Math.sin(a) * r);
-    }
-  }
+function composeCanvas(src,c,fg=true) {
+ const [w,h]=dimensions(src);c.width=w;c.height=h;
+ const ctx=c.getContext('2d');
+ if(fg&&(els.applyBg.checked||els.format.value==='image/jpeg'))paintBackground(ctx,els.bgKindSelect.value,{color:els.bgColor.value,gradientFrom:els.bgGradFrom.value,gradientTo:els.bgGradTo.value,imageBitmap:state.bgImageBitmap},w,h);
+ const [x,y,bw,bh]=fg?bounds(src):[0,0,src.width,src.height];
+ const p=fg?Number($('paddingRange').value)/100:0;
+ const outline=fg&&els.strokeToggle.checked?Number(els.strokeWidth.value)/100:0;
+ const shadow=fg&&els.shadowToggle.checked?Number(els.shadowSize.value)/100:0;
+ const extra=Math.max(outline,shadow*2);
+ const scale=Math.min(w*(1-2*p)/(bw+2*extra*Math.min(bw,bh)),h*(1-2*p)/(bh+2*extra*Math.min(bw,bh)));
+ const dw=bw*scale,dh=bh*scale,dx=(w-dw)/2,dy=(h-dh)/2;
+ const layer=document.createElement('canvas');layer.width=Math.max(1,Math.round(dw));layer.height=Math.max(1,Math.round(dh));
+ layer.getContext('2d').drawImage(src,x,y,bw,bh,0,0,layer.width,layer.height);
+ if(outline){const sil=document.createElement('canvas');sil.width=layer.width;sil.height=layer.height;const sc=sil.getContext('2d');sc.drawImage(layer,0,0);sc.globalCompositeOperation='source-in';sc.fillStyle=els.strokeColor.value;sc.fillRect(0,0,sil.width,sil.height);const radius=outline*Math.min(dw,dh);for(let i=0;i<48;i++){const a=i*Math.PI/24;ctx.drawImage(sil,dx+Math.cos(a)*radius,dy+Math.sin(a)*radius,dw,dh);}}
+ if(shadow){ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=shadow*Math.min(dw,dh);ctx.shadowOffsetY=ctx.shadowBlur*.4;}
+ ctx.drawImage(layer,dx,dy,dw,dh);
 }
-
-/* 编辑画布 + 装饰效果渲染到目标 ctx（预览与导出共用） */
-function renderDecorated(ctx) {
-  const src = state.editCanvas;
-  const fg = els.outType.value === 'foreground';
-  if (fg && els.strokeToggle.checked) drawOutline(ctx, src);
-  if (fg && els.shadowToggle.checked) {
-    const m = Math.min(src.width, src.height);
-    ctx.shadowColor = 'rgba(0, 0, 0, .45)';
-    ctx.shadowBlur = (Number(els.shadowSize.value) / 100) * m;
-    ctx.shadowOffsetY = ctx.shadowBlur * 0.4;
-  }
-  ctx.drawImage(src, 0, 0);
-  ctx.shadowColor = 'transparent';
-  ctx.shadowBlur = 0;
-  ctx.shadowOffsetY = 0;
-}
-
-/* 刷新预览画布（含装饰） */
-function refreshDisplay() {
-  if (!state.aiBlob) return;
-  const c = els.resultCanvas;
-  c.width = state.editCanvas.width;
-  c.height = state.editCanvas.height;
-  renderDecorated(c.getContext('2d'));
-}
-
-/* 涂抹过程中的轻量刷新（跳过描边/投影，保证流畅） */
-function refreshDisplayCheap() {
-  const c = els.resultCanvas;
-  const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, c.width, c.height);
-  ctx.drawImage(state.editCanvas, 0, 0);
-}
-
-/* ---------- 导出合成（格式 + 底色 + 预设尺寸） ---------- */
-async function composeFinal() {
-  const fmt = els.format.value;
-  const isFg = els.outType.value === 'foreground';
-  const wantBg = isFg && (els.applyBg.checked || fmt === 'image/jpeg');
-  const src = state.editCanvas;
-
-  // 预设尺寸：等比缩放（宽等于预设值，高度按原图比例）
-  const preset = Number(els.sizePresetSelect.value) || 0;
-  let outW = src.width;
-  let outH = src.height;
-  if (preset > 0) {
-    outW = preset;
-    outH = Math.round((src.height / src.width) * preset);
-  }
-
-  const c = document.createElement('canvas');
-  c.width = outW;
-  c.height = outH;
-  const ctx = c.getContext('2d');
-  if (wantBg) {
-    await paintBackground(
-      ctx,
-      els.bgKindSelect.value,
-      {
-        color: els.bgColor.value,
-        gradientFrom: els.bgGradFrom.value,
-        gradientTo: els.bgGradTo.value,
-        imageBitmap: state.bgImageBitmap,
-      },
-      outW,
-      outH
-    );
-  }
-  // 描边 / 阴影：在原尺寸临时画布上完成，最后缩放到目标尺寸（保证描边像素质量）
-  if (isFg && (els.strokeToggle.checked || els.shadowToggle.checked)) {
-    const tmp = document.createElement('canvas');
-    tmp.width = src.width;
-    tmp.height = src.height;
-    const tctx = tmp.getContext('2d');
-    if (els.strokeToggle.checked) drawOutline(tctx, src);
-    if (els.shadowToggle.checked) {
-      const m = Math.min(src.width, src.height);
-      tctx.shadowColor = 'rgba(0, 0, 0, .45)';
-      tctx.shadowBlur = (Number(els.shadowSize.value) / 100) * m;
-      tctx.shadowOffsetY = tctx.shadowBlur * 0.4;
-    }
-    tctx.drawImage(src, 0, 0);
-    tctx.shadowColor = 'transparent';
-    tctx.shadowBlur = 0;
-    tctx.shadowOffsetY = 0;
-    ctx.drawImage(tmp, 0, 0, outW, outH);
-  } else {
-    ctx.drawImage(src, 0, 0, outW, outH);
-  }
-  return new Promise((res) =>
-    c.toBlob((b) => res(b), fmt, parseFloat(els.quality.value))
-  );
-}
-
-/* ---------- 笔刷修整 ---------- */
-const brush = { down: false, tool: 'restore', last: null };
-
-function brushRadiusPx() {
-  const rect = els.resultCanvas.getBoundingClientRect();
-  const scale = rect.width ? state.editCanvas.width / rect.width : 1;
-  return (Number(els.brushSize.value) * scale) / 2;
-}
-
-function canvasPoint(e) {
-  const rect = els.resultCanvas.getBoundingClientRect();
-  const c = state.editCanvas;
-  return {
-    x: (e.clientX - rect.left) * (c.width / rect.width),
-    y: (e.clientY - rect.top) * (c.height / rect.height),
-  };
-}
-
-/* 单个笔刷落点：擦除 = destination-out；恢复 = 贴回原图像素（软边）
- * 返回 command 对象供 pushCommand 记录到撤销栈 */
-function dab(ctx, p) {
-  const r = brushRadiusPx();
-  ctx.save();
-  if (brush.tool === 'erase') {
-    ctx.globalCompositeOperation = 'destination-out';
-    const g = ctx.createRadialGradient(p.x, p.y, r * 0.45, p.x, p.y, r);
-    g.addColorStop(0, 'rgba(0,0,0,1)');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    const br = Math.ceil(r) + 2;
-    const t = document.createElement('canvas');
-    t.width = t.height = br * 2;
-    const tc = t.getContext('2d');
-    tc.drawImage(
-      state.originalBitmap,
-      p.x - br, p.y - br, br * 2, br * 2,
-      0, 0, br * 2, br * 2
-    );
-    tc.globalCompositeOperation = 'destination-in';
-    const g = tc.createRadialGradient(br, br, r * 0.45, br, br, r);
-    g.addColorStop(0, 'rgba(0,0,0,1)');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    tc.fillStyle = g;
-    tc.fillRect(0, 0, br * 2, br * 2);
-    ctx.drawImage(t, p.x - br, p.y - br);
-  }
-  ctx.restore();
-  return { tool: brush.tool, x: p.x, y: p.y, r };
-}
-
-function strokeTo(p) {
-  const ctx = state.editCanvas.getContext('2d');
-  if (!brush.last) {
-    pushCommand(dab(ctx, p));
-    brush.last = p;
-    return;
-  }
-  const dx = p.x - brush.last.x;
-  const dy = p.y - brush.last.y;
-  const dist = Math.hypot(dx, dy);
-  const step = Math.max(1, brushRadiusPx() * 0.35);
-  const n = Math.max(1, Math.ceil(dist / step));
-  for (let i = 1; i <= n; i++) {
-    pushCommand(dab(ctx, { x: brush.last.x + (dx * i) / n, y: brush.last.y + (dy * i) / n }));
-  }
-  brush.last = p;
-}
-
-/* ---------- 撤销 / 重做（命令模式，最大 32 步，O(1) 内存/步） ---------- */
-/* 每个 dab 记录一条命令：{ tool, x, y, r }
- * 撤销 = 反向重画：erase→从原图恢复；restore→变透明
- * 重做 = 正向重画
- * 内存与图像大小无关，适合 4K+ 大图 */
-const MAX_HISTORY = 32;
-
-function pushCommand(cmd) {
-  state.undoStack.push(cmd);
-  if (state.undoStack.length > MAX_HISTORY) state.undoStack.shift();
-  state.redoStack = []; // 任何新动作清空重做栈
-  syncEditor();
-}
-
-function applyCommand(ctx, cmd, reverse = false) {
-  const tool = reverse ? (cmd.tool === 'erase' ? 'restore' : 'erase') : cmd.tool;
-  const r = cmd.r;
-  ctx.save();
-  if (tool === 'erase') {
-    ctx.globalCompositeOperation = 'destination-out';
-    const g = ctx.createRadialGradient(cmd.x, cmd.y, r * 0.45, cmd.x, cmd.y, r);
-    g.addColorStop(0, 'rgba(0,0,0,1)');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(cmd.x, cmd.y, r, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    const br = Math.ceil(r) + 2;
-    const t = document.createElement('canvas');
-    t.width = t.height = br * 2;
-    const tc = t.getContext('2d');
-    tc.drawImage(
-      state.originalBitmap,
-      cmd.x - br, cmd.y - br, br * 2, br * 2,
-      0, 0, br * 2, br * 2
-    );
-    tc.globalCompositeOperation = 'destination-in';
-    const g = tc.createRadialGradient(br, br, r * 0.45, br, br, r);
-    g.addColorStop(0, 'rgba(0,0,0,1)');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    tc.fillStyle = g;
-    tc.fillRect(0, 0, br * 2, br * 2);
-    ctx.drawImage(t, cmd.x - br, cmd.y - br);
-  }
-  ctx.restore();
-}
-
-function undo() {
-  const cmd = state.undoStack.pop();
-  if (!cmd) return;
-  state.redoStack.push(cmd);
-  if (state.redoStack.length > MAX_HISTORY) state.redoStack.shift();
-  applyCommand(state.editCanvas.getContext('2d'), cmd, true);
-  syncEditor();
-  refreshDisplay();
-}
-
-function redo() {
-  const cmd = state.redoStack.pop();
-  if (!cmd) return;
-  state.undoStack.push(cmd);
-  if (state.undoStack.length > MAX_HISTORY) state.undoStack.shift();
-  applyCommand(state.editCanvas.getContext('2d'), cmd, false);
-  syncEditor();
-  refreshDisplay();
-}
-
-/* ---------- 笔刷光标预览 ---------- */
-function updateBrushCursor(e) {
-  if (!state.aiBlob || els.outType.value !== 'foreground') return hideBrushCursor();
-  const c = els.resultCanvas;
-  const wrapRect = els.resultWrap.getBoundingClientRect();
-  const rect = c.getBoundingClientRect();
-  const d = brushRadiusPx() * 2 * (rect.width / c.width);
-  const cur = els.brushCursor;
-  cur.style.width = cur.style.height = d + 'px';
-  cur.style.left = e.clientX - wrapRect.left + 'px';
-  cur.style.top = e.clientY - wrapRect.top + 'px';
-  cur.classList.remove('hidden');
-}
-
-function hideBrushCursor() {
-  els.brushCursor.classList.add('hidden');
-}
+function refreshDisplay(){if(!state.aiBlob||!state.editCanvas.width)return;els.resultWrap.style.background='';composeCanvas(state.editCanvas,els.resultCanvas,els.outType.value==='foreground');}
+async function composeFinal(){const c=document.createElement('canvas');composeCanvas(state.editCanvas,c,els.outType.value==='foreground');return new Promise(res=>c.toBlob(res,els.format.value,Number(els.quality.value)));}
 
 /* ---------- 下载 ---------- */
 els.downloadBtn.addEventListener('click', async () => {
@@ -667,16 +392,16 @@ els.downloadBtn.addEventListener('click', async () => {
 els.resetBtn.addEventListener('click', () => {
   if (state.sourceUrl) URL.revokeObjectURL(state.sourceUrl);
   if (state.bgImageUrl) URL.revokeObjectURL(state.bgImageUrl);
-  state.originalBitmap?.close?.();
+
   state.bgImageBitmap?.close?.();
   Object.assign(state, {
     file: null,
     fileName: '',
     sourceUrl: null,
     aiBlob: null,
-    originalBitmap: null,
-    undoStack: [],
-    redoStack: [],
+
+
+
     bgImageBitmap: null,
     bgImageUrl: null,
   });
@@ -685,8 +410,8 @@ els.resetBtn.addEventListener('click', () => {
   els.resultCanvas.width = els.resultCanvas.height = 0;
   state.editCanvas.width = state.editCanvas.height = 0;
   els.resultPlaceholder.style.display = '';
-  els.editorBar.classList.add('hidden');
-  els.fxBar.classList.add('hidden');
+
+
   els.workspace.classList.add('hidden');
   els.dropzone.classList.remove('hidden');
   els.processBtn.disabled = true;
@@ -706,8 +431,9 @@ function syncOptionVisibility() {
   const isCustom = els.model.value === '__custom__';
   els.customModelRow.classList.toggle('hidden', !isCustom);
   // 预设尺寸提示
-  const preset = Number(els.sizePresetSelect.value) || 0;
-  els.sizeHint.textContent = preset ? `导出尺寸 ${preset}×${preset} · 等比` : '保持原图尺寸';
+  $('customSize').classList.toggle('hidden',els.sizePresetSelect.value!=='custom');
+  const [w,h]=dimensions(state.editCanvas);els.sizeHint.textContent=els.sizePresetSelect.value?`导出尺寸 ${w}×${h}`:'保持原图尺寸';
+  refreshDisplay();
 }
 
 els.format.addEventListener('change', () => {
@@ -787,10 +513,14 @@ els.quality.addEventListener('input', () => {
 els.outType.addEventListener('change', () => {
   syncOptionVisibility();
   syncPreviewBg();
-  syncEditor();
+
 });
 
 syncOptionVisibility();
+for(const id of ['customW','customH','paddingRange'])$(id).addEventListener('input',()=>{$('paddingVal').textContent=$('paddingRange').value+'%';syncOptionVisibility();});
+for(const [id,target] of [['bgPalette',els.bgColor],['strokePalette',els.strokeColor]])$(id).addEventListener('click',e=>{const b=e.target.closest('[data-color]');if(b){target.value=b.dataset.color;if(id==='bgPalette'){els.applyBg.checked=true;els.bgKindSelect.value='color';syncOptionVisibility();}refreshDisplay();}});
+function syncFx(){for(const [toggle,ids] of [[els.strokeToggle,['strokeColor','strokeWidth']],[els.shadowToggle,['shadowSize']]])for(const id of ids)$(id).closest('.row').classList.toggle('hidden',!toggle.checked);refreshDisplay();}
+els.strokeToggle.addEventListener('change',syncFx);els.shadowToggle.addEventListener('change',syncFx);syncFx();
 
 /* ---------- 上传交互 ---------- */
 els.dropzone.addEventListener('click', () => {
@@ -826,102 +556,7 @@ window.addEventListener('paste', (e) => {
   const item = [...(e.clipboardData?.items || [])].find((i) =>
     i.type.startsWith('image/')
   );
-  if (item) acceptFile(item.getAsFile());
-});
-
-/* ---------- 修整工具事件 ---------- */
-function setTool(tool) {
-  brush.tool = tool;
-  els.toolRestore.classList.toggle('active', tool === 'restore');
-  els.toolErase.classList.toggle('active', tool === 'erase');
-}
-els.toolRestore.addEventListener('click', () => setTool('restore'));
-els.toolErase.addEventListener('click', () => setTool('erase'));
-
-els.brushSize.addEventListener('input', () => {
-  els.brushSizeVal.textContent = els.brushSize.value;
-});
-
-els.undoBtn.addEventListener('click', undo);
-els.redoBtn.addEventListener('click', redo);
-els.resetEditBtn.addEventListener('click', async () => {
-  state.undoStack = [];
-  state.redoStack = [];
-  els.undoBtn.disabled = true;
-  els.redoBtn.disabled = true;
-  await renderResult();
-});
-
-const resultCanvasEl = els.resultCanvas;
-resultCanvasEl.addEventListener('pointerdown', (e) => {
-  if (!state.aiBlob) return;
-  e.preventDefault();
-  // 命令模式下：strokeTo 内部 pushCommand 记录每笔；这里不需 pushUndo
-  brush.down = true;
-  brush.last = null;
-  resultCanvasEl.setPointerCapture(e.pointerId);
-  strokeTo(canvasPoint(e));
-});
-resultCanvasEl.addEventListener('pointermove', (e) => {
-  updateBrushCursor(e);
-  if (brush.down) {
-    strokeTo(canvasPoint(e));
-    refreshDisplayCheap(); // 涂抹中跳过描边/投影，保证流畅
-  }
-});
-for (const ev of ['pointerup', 'pointercancel']) {
-  resultCanvasEl.addEventListener(ev, () => {
-    if (brush.down) refreshDisplay(); // 松手后补上描边/投影
-    brush.down = false;
-    brush.last = null;
-  });
-}
-
-/* ---------- 全局键盘快捷键 ---------- */
-window.addEventListener('keydown', (e) => {
-  // 跳过表单元素内的按键（让用户正常输入）
-  const tag = (e.target?.tagName || '').toLowerCase();
-  const inField = ['input', 'textarea', 'select'].includes(tag);
-  // 表单输入保留浏览器原生编辑快捷键（撤销、重做等）
-  if (inField) return;
-
-  // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y — 撤销/重做
-  if ((e.ctrlKey || e.metaKey) && !e.altKey) {
-    if (e.key === 'z' || e.key === 'Z') {
-      if (!state.aiBlob) return;
-      e.preventDefault();
-      if (e.shiftKey) redo(); else undo();
-      return;
-    }
-    if (e.key === 'y' || e.key === 'Y') {
-      if (!state.aiBlob) return;
-      e.preventDefault();
-      redo();
-      return;
-    }
-  }
-
-  // +/- 笔刷大小
-  if (e.key === '+' || e.key === '=') {
-    e.preventDefault();
-    const v = Math.min(150, Number(els.brushSize.value) + 5);
-    els.brushSize.value = v;
-    els.brushSizeVal.textContent = v;
-    return;
-  }
-  if (e.key === '-' || e.key === '_') {
-    e.preventDefault();
-    const v = Math.max(8, Number(els.brushSize.value) - 5);
-    els.brushSize.value = v;
-    els.brushSizeVal.textContent = v;
-    return;
-  }
-  // 1 / 2 工具切换
-  if (e.key === '1') { e.preventDefault(); setTool('restore'); return; }
-  if (e.key === '2') { e.preventDefault(); setTool('erase'); return; }
-  // B / E 备用别名
-  if (e.key === 'b' || e.key === 'B') { e.preventDefault(); setTool('restore'); return; }
-  if (e.key === 'e' || e.key === 'E') { e.preventDefault(); setTool('erase'); return; }
+  if (item && state.mode !== 'batch') acceptFile(item.getAsFile());
 });
 
 /* ============================================================
@@ -951,7 +586,7 @@ function setMode(mode) {
 
 /* 批量文件接入（filter 非图片、限大小为安全值） */
 function acceptBatchFiles(files) {
-  const list = [...files].filter(isImageMime);
+  const list = [...files].filter(f=>isImageMime(f.type));
   if (list.length === 0) {
     showError('未选择有效图片');
     return;
@@ -1055,23 +690,7 @@ async function startBatch() {
 }
 
 /* 批量项合成（参照 composeFinal，但走一次性临时 canvas） */
-async function composeForBatch(blob) {
-  const fmt = els.format.value;
-  const wantColor = els.applyBg.checked || fmt === 'image/jpeg';
-  const bmp = await createImageBitmap(blob);
-  const c = document.createElement('canvas');
-  c.width = bmp.width;
-  c.height = bmp.height;
-  const ctx = c.getContext('2d');
-  if (wantColor) {
-    ctx.fillStyle = els.bgColor.value;
-    ctx.fillRect(0, 0, c.width, c.height);
-  }
-  ctx.drawImage(bmp, 0, 0);
-  bmp.close?.();
-  return new Promise((res) => c.toBlob((b) => res(b), fmt, parseFloat(els.quality.value)));
-}
-
+async function composeForBatch(blob){const bmp=await createImageBitmap(blob);const c=document.createElement('canvas');try{composeCanvas(bmp,c,true);return await new Promise(res=>c.toBlob(res,els.format.value,Number(els.quality.value)));}finally{bmp.close?.();}}
 /* zip 打包下载 */
 async function downloadBatchAsZip() {
   const done = state.batch.items.filter((it) => it.status === STATUS.DONE && it.blob);
@@ -1130,7 +749,7 @@ window.addEventListener('paste', (e) => {
   if (items.length === 0) return;
   acceptBatchFiles(items.map((i) => i.getAsFile()).filter(Boolean));
 });
-resultCanvasEl.addEventListener('pointerleave', hideBrushCursor);
+
 
 
 /* ---------- 贴纸效果事件 ---------- */

@@ -80,11 +80,11 @@
         <option value="413">413×579（二寸证件照）</option>
         <option value="626">626×626（Instagram 方形）</option>
         <option value="800">800×800（微信头像）</option>
-        <option value="1080">1080×1080（电商主图）</option>
-      </select>
+        <option value="1080" selected>1080×1080（电商主图）</option>
+      <option value="1080x1440">3:4 竖版</option><option value="1440x1080">4:3 横版</option><option value="custom">自定义宽高</option></select>
       <span class="hint" id="sizeHint"></span>
     </label>
-    <div id="qualityRow" class="row hidden">
+    <div id="customSize" class="row hidden"><label>宽 <input id="customW" type="number" min="1" max="4096" value="1080"></label><label>高 <input id="customH" type="number" min="1" max="4096" value="1080"></label></div><div class="row">四周留白 <input id="paddingRange" type="range" min="0" max="30" value="12"><span id="paddingVal">12%</span></div><div id="qualityRow" class="row hidden">
       质量
       <input type="range" id="qualityRange" min="0.5" max="1" step="0.05" value="0.9">
       <span id="qualityVal">0.90</span>
@@ -96,7 +96,7 @@
         <option value="gradient">渐变</option>
         <option value="image">图片</option>
       </select>
-      <input type="color" id="bgColorInput" value="#ffffff" title="底色颜色">
+      <input type="color" id="bgColorInput" value="#ffffff" title="自定义底色"><div id="bgPalette" class="row" style="flex-wrap:wrap"><button type="button" class="btn small ghost" data-color="#ffffff" style="border-bottom:4px solid #ffffff">白</button><button type="button" class="btn small ghost" data-color="#438edb" style="border-bottom:4px solid #438edb">蓝</button><button type="button" class="btn small ghost" data-color="#d92535" style="border-bottom:4px solid #d92535">红</button><button type="button" class="btn small ghost" data-color="#e5e7eb" style="border-bottom:4px solid #e5e7eb">灰</button><button type="button" class="btn small ghost" data-color="#000000" style="border-bottom:4px solid #000000">黑</button></div>
       <input type="color" id="bgGradFrom" value="#6366f1" title="渐变起始" class="hidden">
       <input type="color" id="bgGradTo" value="#22d3ee" title="渐变结束" class="hidden">
       <input type="file" id="bgImageInput" accept="image/*" class="hidden">
@@ -144,7 +144,7 @@
         <div class="panel-title">结果 <span id="timing" class="timing"></span></div>
         <div id="resultWrap" class="checker imgbox">
           <canvas id="resultCanvas" class="hidden"></canvas>
-          <div id="brushCursor" class="brush-cursor hidden"></div>
+
           <div id="resultPlaceholder" class="placeholder muted">尚未处理</div>
           <div id="loadingOverlay" class="loading-overlay hidden">
             <div class="spinner"></div>
@@ -160,30 +160,11 @@
       </div>
     </section>
 
-    <!-- 手动修整 -->
-    <section id="editorBar" class="card controls editor hidden">
-      <div class="row">
-        <button id="toolRestore" class="tool-btn active">🖌 恢复</button>
-        <button id="toolErase" class="tool-btn">🧽 擦除</button>
-      </div>
-      <div class="row">
-        笔刷
-        <input type="range" id="brushSize" min="8" max="150" value="40">
-        <span id="brushSizeVal">40</span>
-      </div>
-      <div class="row">
-        <button id="undoBtn" class="btn small" disabled>↩ 撤销</button>
-        <button id="redoBtn" class="btn small" disabled>↪ 重做</button>
-        <button id="resetEditBtn" class="btn small ghost">重置修整</button>
-      </div>
-      <span class="hint">涂抹调整边缘：恢复 = 画回原像素，擦除 = 变透明。快捷键：Ctrl+Z 撤销 / Ctrl+Shift+Z 重做 / 1 恢复 / 2 擦除 / +/- 笔刷大小</span>
-    </section>
-
     <!-- 贴纸效果 -->
-    <section id="fxBar" class="card controls editor hidden">
+    <section id="fxBar" class="card controls editor">
       <label class="check"><input type="checkbox" id="strokeToggle"> 描边</label>
       <div class="row">
-        颜色 <input type="color" id="strokeColor" value="#ffffff">
+        颜色 <input type="color" id="strokeColor" value="#ffffff"><div id="strokePalette" class="row" style="flex-wrap:wrap"><button type="button" class="btn small ghost" data-color="#ffffff" style="border-bottom:4px solid #ffffff">白</button><button type="button" class="btn small ghost" data-color="#438edb" style="border-bottom:4px solid #438edb">蓝</button><button type="button" class="btn small ghost" data-color="#d92535" style="border-bottom:4px solid #d92535">红</button><button type="button" class="btn small ghost" data-color="#e5e7eb" style="border-bottom:4px solid #e5e7eb">灰</button><button type="button" class="btn small ghost" data-color="#000000" style="border-bottom:4px solid #000000">黑</button></div>
       </div>
       <div class="row">
         宽度
@@ -218,7 +199,7 @@
     基于 <code>@imgly/background-removal</code>（ISNet ONNX 模型）· 首次使用会下载约 40–80MB 模型并缓存到浏览器，之后秒级加载
   </footer>
 
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=2"></script>
     <script>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
