@@ -371,7 +371,7 @@ function composeCanvas(src,c,fg=true) {
  const layer=document.createElement('canvas');layer.width=Math.max(1,Math.round(dw));layer.height=Math.max(1,Math.round(dh));
  layer.getContext('2d').drawImage(src,x,y,bw,bh,0,0,layer.width,layer.height);
  if(outline){const sil=document.createElement('canvas');sil.width=layer.width;sil.height=layer.height;const sc=sil.getContext('2d');sc.drawImage(layer,0,0);sc.globalCompositeOperation='source-in';sc.fillStyle=els.strokeColor.value;sc.fillRect(0,0,sil.width,sil.height);const radius=outline*Math.min(dw,dh);for(let i=0;i<48;i++){const a=i*Math.PI/24;ctx.drawImage(sil,dx+Math.cos(a)*radius,dy+Math.sin(a)*radius,dw,dh);}}
- if(shadow){ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=shadow*Math.min(dw,dh);ctx.shadowOffsetY=ctx.shadowBlur*.4;}
+ if(shadow){ctx.shadowColor=$('shadowColor').value+Math.round(Number($('shadowOpacity').value)*2.55).toString(16).padStart(2,'0');ctx.shadowBlur=shadow*Math.min(dw,dh);ctx.shadowOffsetY=ctx.shadowBlur*.4;}
  ctx.drawImage(layer,dx,dy,dw,dh);
 }
 function refreshDisplay(){if(!state.aiBlob||!state.editCanvas.width)return;els.resultWrap.style.background='';composeCanvas(state.editCanvas,els.resultCanvas,els.outType.value==='foreground');}
@@ -518,8 +518,17 @@ els.outType.addEventListener('change', () => {
 
 syncOptionVisibility();
 for(const id of ['customW','customH','paddingRange'])$(id).addEventListener('input',()=>{$('paddingVal').textContent=$('paddingRange').value+'%';syncOptionVisibility();});
-for(const [id,target] of [['bgPalette',els.bgColor],['strokePalette',els.strokeColor]])$(id).addEventListener('click',e=>{const b=e.target.closest('[data-color]');if(b){target.value=b.dataset.color;if(id==='bgPalette'){els.applyBg.checked=true;els.bgKindSelect.value='color';syncOptionVisibility();}refreshDisplay();}});
-function syncFx(){for(const [toggle,ids] of [[els.strokeToggle,['strokeColor','strokeWidth']],[els.shadowToggle,['shadowSize']]])for(const id of ids)$(id).closest('.row').classList.toggle('hidden',!toggle.checked);refreshDisplay();}
+function syncPalettes(){for(const id of ['bgPalette','strokePalette','shadowPalette']){const p=$(id),t=$(p.dataset.target);for(const b of p.querySelectorAll('[data-color]'))b.classList.toggle('active',b.dataset.color.toLowerCase()===t.value.toLowerCase());} $('bgPalette').classList.toggle('hidden',!els.applyBg.checked||els.bgKindSelect.value!=='color');}
+let colorTarget=null;const dialog=$('colorDialog'),pickCanvas=$('pickCanvas'),native=$('colorNative'),hex=$('colorHex');
+function setDraft(c){native.value=c;hex.value=c.toUpperCase();}
+function openColor(t,pick){colorTarget=t;setDraft(t.value);$('colorDialogTitle').textContent=pick?'吸管取色':'自定义颜色';$('pickControls').hidden=!pick;pickCanvas.hidden=true;dialog.showModal();if(pick&&state.file)loadPick(state.file);}
+async function loadPick(file){try{const b=await createImageBitmap(file);const scale=Math.min(1,1200/Math.max(b.width,b.height));pickCanvas.width=Math.max(1,Math.round(b.width*scale));pickCanvas.height=Math.max(1,Math.round(b.height*scale));pickCanvas.getContext('2d').drawImage(b,0,0,pickCanvas.width,pickCanvas.height);b.close?.();pickCanvas.hidden=false;}catch(e){showError('无法读取取色图片');}}
+$('pickOriginal').onclick=()=>{if(state.file)loadPick(state.file);else $('pickFile').click();};$('pickOther').onclick=()=>$('pickFile').click();$('pickFile').onchange=()=>{if($('pickFile').files[0])loadPick($('pickFile').files[0]);$('pickFile').value='';};
+function sample(e){const r=pickCanvas.getBoundingClientRect();const x=Math.max(0,Math.min(pickCanvas.width-1,Math.floor((e.clientX-r.left)*pickCanvas.width/r.width))),y=Math.max(0,Math.min(pickCanvas.height-1,Math.floor((e.clientY-r.top)*pickCanvas.height/r.height)));const d=pickCanvas.getContext('2d').getImageData(x,y,1,1).data;setDraft('#'+Array.from(d.slice(0,3),v=>v.toString(16).padStart(2,'0')).join(''));}
+pickCanvas.onpointerdown=e=>{pickCanvas.setPointerCapture(e.pointerId);sample(e);};pickCanvas.onpointermove=e=>{if(pickCanvas.hasPointerCapture(e.pointerId))sample(e);};native.oninput=()=>setDraft(native.value);hex.oninput=()=>{if(/^#[0-9a-f]{6}$/i.test(hex.value))native.value=hex.value;};$('colorCancel').onclick=()=>dialog.close();$('colorConfirm').onclick=()=>{if(!/^#[0-9a-f]{6}$/i.test(hex.value)){hex.focus();return;}colorTarget.value=hex.value;syncPalettes();refreshDisplay();dialog.close();};
+for(const id of ['bgPalette','strokePalette','shadowPalette'])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=$($(id).dataset.target);if(b.dataset.color){t.value=b.dataset.color;syncPalettes();refreshDisplay();}else openColor(t,b.hasAttribute('data-pick'));});
+els.applyBg.addEventListener('change',syncPalettes);els.bgKindSelect.addEventListener('change',syncPalettes);$('shadowOpacity').addEventListener('input',()=>{$('shadowOpacityVal').textContent=$('shadowOpacity').value+'%';refreshDisplay();});syncPalettes();
+function syncFx(){for(const [toggle,ids] of [[els.strokeToggle,['strokeColor','strokeWidth']],[els.shadowToggle,['shadowSize','shadowColor','shadowOpacity']]])for(const id of ids)$(id).closest('.row').classList.toggle('hidden',!toggle.checked);refreshDisplay();}
 els.strokeToggle.addEventListener('change',syncFx);els.shadowToggle.addEventListener('change',syncFx);syncFx();
 
 /* ---------- 上传交互 ---------- */

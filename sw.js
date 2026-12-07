@@ -5,7 +5,7 @@
  *   - 其他：网络优先
  */
 
-const VERSION = 'v2';
+const VERSION = 'v4';
 const SHELL_CACHE = `shell-${VERSION}`;
 const MODEL_CACHE = 'model-v1';
 
@@ -13,7 +13,7 @@ const SHELL_ASSETS = [
   './',
   './index.html',
   './style.css',
-  './app.js?v=3',
+  './app.js?v=4',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',

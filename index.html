@@ -7,7 +7,9 @@
   <link rel="stylesheet" href="./style.css">
     <link rel="manifest" href="./manifest.webmanifest">
     <meta name="theme-color" content="#0e1116">
-</head>
+<style>
+.color-layout{flex-wrap:wrap!important;align-items:center!important}.color-layout .check{white-space:nowrap;flex-shrink:0}.color-layout select{width:auto!important;flex:1;min-width:0}.color-palette{display:flex;flex-wrap:wrap;gap:9px;align-items:center;flex:1 0 100%;padding:6px 0}.color-palette.hidden{display:none!important}.swatch{box-sizing:border-box;width:32px;height:32px;border-radius:50%;border:1px solid #888;flex:none;padding:0;cursor:pointer;position:relative;color:white;font-size:18px}.swatch.active{outline:2px solid #818cf8;outline-offset:2px}.swatch.active:after{content:'✓';position:absolute;inset:0;display:grid;place-items:center;color:white;text-shadow:0 0 3px black,0 0 3px black}.rainbow{background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}.pipette{background:var(--card);color:var(--text)}#bgColorInput,#strokeColor,#shadowColor{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}#colorDialog{background:var(--card,#182028);color:var(--text,#fff);border:1px solid #777;border-radius:12px;width:min(88vw,420px);max-height:85vh;overflow:auto;padding:16px}#colorDialog::backdrop{background:#0009}#pickCanvas{max-width:100%;height:auto;touch-action:none;display:block;margin:10px auto}#colorDialog .row{flex-wrap:wrap}#colorHex{width:110px}
+</style></head>
 <body>
   <header class="header">
     <h1>✂️ 纯前端 AI 抠图</h1>
@@ -89,14 +91,14 @@
       <input type="range" id="qualityRange" min="0.5" max="1" step="0.05" value="0.9">
       <span id="qualityVal">0.90</span>
     </div>
-    <div id="colorRow" class="row">
+    <div id="colorRow" class="row color-layout">
       <label class="check"><input type="checkbox" id="applyBgCheck" checked> 换底色</label>
       <select id="bgKindSelect" class="hidden" style="background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:3px 6px;">
         <option value="color">纯色</option>
         <option value="gradient">渐变</option>
         <option value="image">图片</option>
       </select>
-      <input type="color" id="bgColorInput" value="#ffffff" title="自定义底色"><div id="bgPalette" class="row" style="flex-wrap:wrap"><button type="button" class="btn small ghost" data-color="#ffffff" style="border-bottom:4px solid #ffffff">白</button><button type="button" class="btn small ghost" data-color="#438edb" style="border-bottom:4px solid #438edb">蓝</button><button type="button" class="btn small ghost" data-color="#d9001b" style="border-bottom:4px solid #d9001b">红</button><button type="button" class="btn small ghost" data-color="#e5e7eb" style="border-bottom:4px solid #e5e7eb">灰</button><button type="button" class="btn small ghost" data-color="#000000" style="border-bottom:4px solid #000000">黑</button></div>
+      <input type="color" id="bgColorInput" value="#ffffff" title="自定义底色"><div id="bgPalette" class="color-palette" data-target="bgColorInput"><button type="button" class="swatch" data-color="#ffffff" style="background:#ffffff" aria-label="白"></button><button type="button" class="swatch" data-color="#438edb" style="background:#438edb" aria-label="蓝"></button><button type="button" class="swatch" data-color="#d9001b" style="background:#d9001b" aria-label="红"></button><button type="button" class="swatch" data-color="#e5e7eb" style="background:#e5e7eb" aria-label="灰"></button><button type="button" class="swatch" data-color="#000000" style="background:#000000" aria-label="黑"></button><button type="button" class="swatch rainbow" data-custom aria-label="自定义颜色">+</button><button type="button" class="swatch pipette" data-pick aria-label="吸管取色">♧</button></div>
       <input type="color" id="bgGradFrom" value="#6366f1" title="渐变起始" class="hidden">
       <input type="color" id="bgGradTo" value="#22d3ee" title="渐变结束" class="hidden">
       <input type="file" id="bgImageInput" accept="image/*" class="hidden">
@@ -164,16 +166,16 @@
     <section id="fxBar" class="card controls editor">
       <label class="check"><input type="checkbox" id="strokeToggle"> 描边</label>
       <div class="row">
-        颜色 <input type="color" id="strokeColor" value="#ffffff"><div id="strokePalette" class="row" style="flex-wrap:wrap"><button type="button" class="btn small ghost" data-color="#ffffff" style="border-bottom:4px solid #ffffff">白</button><button type="button" class="btn small ghost" data-color="#438edb" style="border-bottom:4px solid #438edb">蓝</button><button type="button" class="btn small ghost" data-color="#d9001b" style="border-bottom:4px solid #d9001b">红</button><button type="button" class="btn small ghost" data-color="#e5e7eb" style="border-bottom:4px solid #e5e7eb">灰</button><button type="button" class="btn small ghost" data-color="#000000" style="border-bottom:4px solid #000000">黑</button></div>
+        <input type="color" id="strokeColor" value="#ffffff"><div id="strokePalette" class="color-palette" data-target="strokeColor"><button type="button" class="swatch" data-color="#ffffff" style="background:#ffffff" aria-label="白"></button><button type="button" class="swatch" data-color="#438edb" style="background:#438edb" aria-label="蓝"></button><button type="button" class="swatch" data-color="#d9001b" style="background:#d9001b" aria-label="红"></button><button type="button" class="swatch" data-color="#e5e7eb" style="background:#e5e7eb" aria-label="灰"></button><button type="button" class="swatch" data-color="#000000" style="background:#000000" aria-label="黑"></button><button type="button" class="swatch rainbow" data-custom aria-label="自定义颜色">+</button><button type="button" class="swatch pipette" data-pick aria-label="吸管取色">♧</button></div>
       </div>
       <div class="row">
         宽度
         <input type="range" id="strokeWidth" min="1" max="15" value="3">
         <span id="strokeWidthVal">3%</span>
       </div>
-      <label class="check"><input type="checkbox" id="shadowToggle"> 投影</label>
+      <label class="check"><input type="checkbox" id="shadowToggle"> 投影</label><div class="row"><input type="color" id="shadowColor" value="#000000"><div id="shadowPalette" class="color-palette" data-target="shadowColor"><button type="button" class="swatch" data-color="#ffffff" style="background:#ffffff" aria-label="白"></button><button type="button" class="swatch" data-color="#438edb" style="background:#438edb" aria-label="蓝"></button><button type="button" class="swatch" data-color="#d9001b" style="background:#d9001b" aria-label="红"></button><button type="button" class="swatch" data-color="#e5e7eb" style="background:#e5e7eb" aria-label="灰"></button><button type="button" class="swatch" data-color="#000000" style="background:#000000" aria-label="黑"></button><button type="button" class="swatch rainbow" data-custom aria-label="自定义颜色">+</button><button type="button" class="swatch pipette" data-pick aria-label="吸管取色">♧</button></div></div><div class="row">浓度 <input type="range" id="shadowOpacity" min="0" max="100" value="45"><span id="shadowOpacityVal">45%</span></div>
       <div class="row">
-        强度
+        模糊程度
         <input type="range" id="shadowSize" min="1" max="10" value="4">
         <span id="shadowSizeVal">4%</span>
       </div>
@@ -199,7 +201,7 @@
     基于 <code>@imgly/background-removal</code>（ISNet ONNX 模型）· 首次使用会下载约 40–80MB 模型并缓存到浏览器，之后秒级加载
   </footer>
 
-  <script type="module" src="./app.js?v=3"></script>
+  <script type="module" src="./app.js?v=4"></script>
     <script>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
@@ -207,5 +209,5 @@
         });
       }
     </script>
-</body>
+<dialog id="colorDialog"><h3 id="colorDialogTitle">自定义颜色</h3><div class="row" id="pickControls"><button class="btn small" id="pickOriginal">从原图取色</button><button class="btn small" id="pickOther">上传参考图</button><input type="file" id="pickFile" accept="image/*" hidden></div><canvas id="pickCanvas" hidden></canvas><div class="row"><input type="color" id="colorNative"><input id="colorHex" maxlength="7" placeholder="#FFFFFF"></div><div class="row"><button class="btn" id="colorCancel">取消</button><button class="btn primary" id="colorConfirm">应用</button></div></dialog></body>
 </html>
