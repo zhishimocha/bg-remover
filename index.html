@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#0e1116">
 <style>
 .color-layout{flex-wrap:wrap!important;align-items:center!important}.color-layout .check{white-space:nowrap;flex-shrink:0}.color-layout select{width:auto!important;flex:1;min-width:0}.color-palette{display:flex;flex-wrap:wrap;gap:9px;align-items:center;flex:1 0 100%;padding:6px 0}.color-palette.hidden{display:none!important}.swatch{box-sizing:border-box;width:32px;height:32px;border-radius:50%;border:1px solid #888;flex:none;padding:0;cursor:pointer;position:relative;color:white;font-size:18px}.swatch.active{outline:2px solid #818cf8;outline-offset:2px}.swatch.active:after{content:'✓';position:absolute;inset:0;display:grid;place-items:center;color:white;text-shadow:0 0 3px black,0 0 3px black}.rainbow{background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}.pipette{background:var(--card);color:var(--text)}#bgColorInput,#strokeColor,#shadowColor{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}#colorDialog{background:var(--card,#182028);color:var(--text,#fff);border:1px solid #777;border-radius:12px;width:min(88vw,420px);max-height:85vh;overflow:auto;padding:16px}#colorDialog::backdrop{background:#0009}#pickCanvas{max-width:100%;height:auto;touch-action:none;display:block;margin:10px auto}#colorDialog .row{flex-wrap:wrap}#colorHex{width:110px}
-#subjectWrap{isolation:isolate}#subjectWrap img{user-select:none;-webkit-user-drag:none}#subjectBox{z-index:2}#subjectBox[hidden]{display:none!important}.subject-tools{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:12px!important}.subject-tools .check{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;width:100%!important}.subject-tools .check input{width:18px!important;height:18px!important;flex:none;margin:0!important}.subject-tools .row{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}.subject-tools .row input{flex:1;min-width:0}.subject-tools .hint{display:block;width:100%}.editor .check{display:flex!important;flex-direction:row!important;align-items:center!important;gap:8px!important}.editor .check input{width:18px!important;height:18px!important;margin:0!important}.subject-tools input[type=range]{touch-action:pan-y;min-height:36px;cursor:pointer}.subject-tools .row span{min-width:42px;text-align:right}</style></head>
+#subjectWrap{isolation:isolate}#subjectWrap img{user-select:none;-webkit-user-drag:none}#subjectBox{z-index:2}#subjectBox[hidden]{display:none!important}.subject-tools{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:12px!important}.subject-tools .check{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;width:100%!important}.subject-tools .check input{width:18px!important;height:18px!important;flex:none;margin:0!important}.subject-tools .row{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}.subject-tools .row input{flex:1;min-width:0}.subject-tools .hint{display:block;width:100%}.editor .check{display:flex!important;flex-direction:row!important;align-items:center!important;gap:8px!important}.editor .check input{width:18px!important;height:18px!important;margin:0!important}.subject-tools input[type=range]{touch-action:pan-y;min-height:36px;cursor:pointer}.subject-tools .row span{min-width:42px;text-align:right}.batch-thumb{flex:none;width:64px;height:64px;padding:0;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#eee;cursor:pointer}.batch-thumb img{width:100%;height:100%;object-fit:contain}.batch-list li{flex-wrap:wrap}.batch-list .name{min-width:0}#batchPreviewDialog{width:min(90vw,720px);max-height:90vh;overflow:auto;background:var(--card,#151c22);color:var(--text,#fff);border:1px solid var(--border,#555);border-radius:14px;padding:14px}#batchPreviewDialog::backdrop{background:#000b}#batchPreviewImg{display:block;width:100%;max-height:70vh;object-fit:contain;margin:12px auto;background:#eee}</style></head>
 <body>
   <header class="header">
     <h1>✂️ 纯前端 AI 抠图</h1>
@@ -162,6 +162,12 @@
       </div>
     </section>
 
+    <!-- 操作按钮 -->
+    <section class="actions" id="singleActions">
+      <button id="processBtn" class="btn primary" disabled>开始抠图</button>
+      <button id="downloadBtn" class="btn" disabled>下载</button>
+      <button id="resetBtn" class="btn ghost">重置</button>
+    </section>
     <section class="card controls subject-tools"><label class="check"><input type="checkbox" id="largestSubject"> 仅保留最大主体</label><span class="hint">适合单件商品，套装或多个主体请关闭。</span><label class="check"><input type="checkbox" id="autoLight"> 自动补光</label><div class="row">补光强度 <input id="lightStrength" type="range" min="0" max="100" value="60"><span id="lightStrengthVal">60%</span></div><span class="hint">提亮暗部、压低高光，单图和批量导出均适用。</span><label class="check"><input type="checkbox" id="autoStraighten"> 自动扶正</label><div class="row">旋转微调 <input id="rotationAdjust" type="range" min="-30" max="30" step="0.5" value="0"><span id="rotationVal">0°</span></div><span class="hint">适合轻微倾斜的商品，复杂轮廓可手动微调。</span></section>
     <!-- 贴纸效果 -->
     <section id="fxBar" class="card controls editor">
@@ -183,12 +189,7 @@
       <span class="hint">贴纸风描边 / 投影，实时预览，随下载一起导出</span>
     </section>
 
-    <!-- 操作按钮 -->
-    <section class="actions" id="singleActions">
-      <button id="processBtn" class="btn primary" disabled>开始抠图</button>
-      <button id="downloadBtn" class="btn" disabled>下载</button>
-      <button id="resetBtn" class="btn ghost">重置</button>
-    </section>
+
 
     <!-- 错误提示（顶部浮层） -->
     <div id="errorMsg" class="toast hidden">
@@ -202,7 +203,7 @@
     基于 <code>@imgly/background-removal</code>（ISNet ONNX 模型）· 首次使用会下载约 40–80MB 模型并缓存到浏览器，之后秒级加载
   </footer>
 
-  <script type="module" src="./app.js?v=7"></script>
+  <script type="module" src="./app.js?v=8"></script>
     <script>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
@@ -210,5 +211,5 @@
         });
       }
     </script>
-<dialog id="colorDialog"><h3 id="colorDialogTitle">自定义颜色</h3><div class="row" id="pickControls"><button class="btn small" id="pickOriginal">从原图取色</button><button class="btn small" id="pickOther">上传参考图</button><input type="file" id="pickFile" accept="image/*" hidden></div><canvas id="pickCanvas" hidden></canvas><div class="row"><input type="color" id="colorNative"><input id="colorHex" maxlength="7" placeholder="#FFFFFF"></div><div class="row"><button class="btn" id="colorCancel">取消</button><button class="btn primary" id="colorConfirm">应用</button></div></dialog></body>
+<dialog id="colorDialog"><h3 id="colorDialogTitle">自定义颜色</h3><div class="row" id="pickControls"><button class="btn small" id="pickOriginal">从原图取色</button><button class="btn small" id="pickOther">上传参考图</button><input type="file" id="pickFile" accept="image/*" hidden></div><canvas id="pickCanvas" hidden></canvas><div class="row"><input type="color" id="colorNative"><input id="colorHex" maxlength="7" placeholder="#FFFFFF"></div><div class="row"><button class="btn" id="colorCancel">取消</button><button class="btn primary" id="colorConfirm">应用</button></div></dialog><dialog id="batchPreviewDialog"><div class="row"><strong id="batchPreviewTitle"></strong><button id="batchPreviewClose" class="btn small ghost">关闭</button></div><img id="batchPreviewImg" alt="批量成品预览"></dialog></body>
 </html>
