@@ -139,7 +139,7 @@
     <section id="workspace" class="panels hidden">
       <div class="panel card">
         <div class="panel-title">原图</div>
-        <img id="sourceImg" alt="原图预览">
+        <div id="subjectWrap" style="position:relative;line-height:0;width:fit-content;max-width:100%;margin:auto"><img id="sourceImg" alt="原图预览" style="display:block;width:auto;max-width:100%;height:auto"><div id="subjectBox" hidden style="position:absolute;pointer-events:none;border:2px dashed #60a5fa;box-sizing:border-box;background:#60a5fa22"></div></div><div class="row"><button id="selectSubject" class="btn small ghost" aria-pressed="false">框选主体</button><button id="clearSubject" class="btn small ghost">清除框选</button></div><span class="hint">拖动框选保留区域，框外内容将被去除。</span>
         <button id="changeBtn" class="btn small ghost">更换图片</button>
       </div>
       <div class="panel card">
@@ -162,6 +162,7 @@
       </div>
     </section>
 
+    <section class="card controls"><label class="check"><input type="checkbox" id="largestSubject"> 仅保留最大主体</label><span class="hint">适合单件商品，套装或多个主体请关闭。</span><label class="check"><input type="checkbox" id="autoLight"> 自动补光</label><div class="row">补光强度 <input id="lightStrength" type="range" min="0" max="100" value="60"><span id="lightStrengthVal">60%</span></div><span class="hint">提亮暗部、压低高光，单图和批量导出均适用。</span></section>
     <!-- 贴纸效果 -->
     <section id="fxBar" class="card controls editor">
       <label class="check"><input type="checkbox" id="strokeToggle"> 描边</label>
@@ -201,7 +202,7 @@
     基于 <code>@imgly/background-removal</code>（ISNet ONNX 模型）· 首次使用会下载约 40–80MB 模型并缓存到浏览器，之后秒级加载
   </footer>
 
-  <script type="module" src="./app.js?v=4"></script>
+  <script type="module" src="./app.js?v=5"></script>
     <script>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
