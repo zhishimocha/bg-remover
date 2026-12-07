@@ -23,7 +23,7 @@
 
   <!-- 参数设置 -->
   <section class="card controls">
-    <details class="advanced-settings"><summary>高级设置 · 模型与计算设备</summary><div class="advanced-settings-body">
+    <details class="advanced-settings"><summary>高级设置 · 模型与导出参数</summary><div class="advanced-settings-body">
     <label>模型
       <select id="modelSelect">
         <option value="isnet_fp16">精细模式（约80MB）</option>
@@ -60,7 +60,6 @@
       </select>
       <span class="hint" id="deviceHint"></span>
     </label>
-    </div></details>
     <label>输出内容
       <select id="outTypeSelect">
         <option value="foreground" selected>前景（透明主体）</option>
@@ -88,11 +87,13 @@
       <option value="1080x1440">3:4 竖版</option><option value="1440x1080">4:3 横版</option><option value="custom">自定义宽高</option></select>
       <span class="hint" id="sizeHint"></span>
     </label>
-    <div id="customSize" class="row hidden"><label>宽 <input id="customW" type="number" min="1" max="4096" value="1080"></label><label>高 <input id="customH" type="number" min="1" max="4096" value="1080"></label></div><div class="row">四周留白 <input id="paddingRange" type="range" min="0" max="30" value="12"><span id="paddingVal">12%</span></div><div id="qualityRow" class="row hidden">
+    <div id="customSize" class="row hidden"><label>宽 <input id="customW" type="number" min="1" max="4096" value="1080"></label><label>高 <input id="customH" type="number" min="1" max="4096" value="1080"></label></div><div id="qualityRow" class="row hidden">
       质量
       <input type="range" id="qualityRange" min="0.5" max="1" step="0.05" value="0.9">
       <span id="qualityVal">0.90</span>
     </div>
+    </div></details>
+    <div class="row">四周留白 <input id="paddingRange" type="range" min="0" max="30" value="12"><span id="paddingVal">12%</span></div>
     <div id="colorRow" class="row color-layout">
       <label class="check"><input type="checkbox" id="applyBgCheck" checked> 换底色</label>
       <select id="bgKindSelect" class="hidden" style="background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:3px 6px;">
