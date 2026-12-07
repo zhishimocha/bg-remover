@@ -5,15 +5,15 @@
  *   - 其他：网络优先
  */
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL_CACHE = `shell-${VERSION}`;
-const MODEL_CACHE = `model-${VERSION}`;
+const MODEL_CACHE = 'model-v1';
 
 const SHELL_ASSETS = [
   './',
   './index.html',
   './style.css',
-  './app.js',
+  './app.js?v=3',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -34,7 +34,7 @@ self.addEventListener('activate', (event) => {
       const names = await caches.keys();
       await Promise.all(
         names
-          .filter((n) => n !== SHELL_CACHE && n !== MODEL_CACHE)
+          .filter((n) => n.startsWith('shell-') && n !== SHELL_CACHE)
           .map((n) => caches.delete(n))
       );
       await self.clients.claim();
@@ -77,7 +77,7 @@ self.addEventListener('fetch', (event) => {
             return res;
           })
           .catch(() => hit);
-        return hit || network;
+        return (await network) || hit;
       })
     );
     return;
