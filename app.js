@@ -240,6 +240,7 @@ function acceptFile(file) {
     return;
   }
   hideError();
+  clearSubjectRect();
   state.file = file;
   state.fileName = stripExt(file.name);
   state.aiBlob = null;
@@ -358,6 +359,7 @@ function bounds(src) {
  const result=r<0?[0,0,c.width,c.height]:[l,t,r-l+1,b-t+1];boundsCache.set(src,result);return result;
 }
 function composeCanvas(src,c,fg=true) {
+ if(fg)src=enhanceSubject(src,src===state.editCanvas);
  const [w,h]=dimensions(src);c.width=w;c.height=h;
  const ctx=c.getContext('2d');
  if(fg&&(els.applyBg.checked||els.format.value==='image/jpeg'))paintBackground(ctx,els.bgKindSelect.value,{color:els.bgColor.value,gradientFrom:els.bgGradFrom.value,gradientTo:els.bgGradTo.value,imageBitmap:state.bgImageBitmap},w,h);
@@ -390,6 +392,7 @@ els.downloadBtn.addEventListener('click', async () => {
 
 /* ---------- 重置 ---------- */
 els.resetBtn.addEventListener('click', () => {
+  clearSubjectRect();
   if (state.sourceUrl) URL.revokeObjectURL(state.sourceUrl);
   if (state.bgImageUrl) URL.revokeObjectURL(state.bgImageUrl);
 
@@ -891,3 +894,37 @@ const cacheDetails = els.cacheStatus.parentElement.parentElement.parentElement;
 if (cacheDetails && cacheDetails.tagName === 'DETAILS') {
   cacheDetails.addEventListener('toggle', refreshCacheInfo);
 }
+
+
+/* Subject selection and local tone correction. */
+function enhanceSubject(src, allowCrop=false) {
+ const auto=$('autoLight')?.checked, largest=$('largestSubject')?.checked;
+ const crop=allowCrop?subjectRect:null;
+ if(!auto&&!largest&&!crop)return src;
+ const c=document.createElement('canvas');c.width=src.width;c.height=src.height;
+ const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(src,0,0);
+ if(crop){const x=Math.floor(crop.x*c.width),y=Math.floor(crop.y*c.height),r=Math.ceil((crop.x+crop.w)*c.width),b=Math.ceil((crop.y+crop.h)*c.height);ctx.clearRect(0,0,c.width,y);ctx.clearRect(0,b,c.width,c.height-b);ctx.clearRect(0,y,x,b-y);ctx.clearRect(r,y,c.width-r,b-y);}
+ if(largest){
+  const w=Math.min(c.width,768),h=Math.max(1,Math.round(c.height*w/c.width)),m=document.createElement('canvas');m.width=w;m.height=h;
+  const mc=m.getContext('2d');mc.drawImage(c,0,0,w,h);const im=mc.getImageData(0,0,w,h),d=im.data,n=w*h,seen=new Uint8Array(n),q=new Int32Array(n);let best=[];
+  for(let i=0;i<n;i++){if(seen[i]||d[i*4+3]<32)continue;let head=0,tail=1;q[0]=i;seen[i]=1;while(head<tail){const p=q[head++],x=p%w;for(const j of [x?p-1:-1,x<w-1?p+1:-1,p-w,p+w]){if(j>=0&&j<n&&!seen[j]&&d[j*4+3]>=32){seen[j]=1;q[tail++]=j;}}}if(tail>best.length)best=q.slice(0,tail);}
+  if(best.length){const keep=new Uint8Array(n);for(const p of best){const x=p%w,y=Math.floor(p/w);for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(x+dx>=0&&x+dx<w&&y+dy>=0&&y+dy<h)keep[(y+dy)*w+x+dx]=1;}for(let i=0;i<n;i++){d[i*4]=d[i*4+1]=d[i*4+2]=255;d[i*4+3]=keep[i]?255:0;}mc.putImageData(im,0,0);ctx.globalCompositeOperation='destination-in';ctx.drawImage(m,0,0,c.width,c.height);ctx.globalCompositeOperation='source-over';}
+ }
+ if(auto){const im=ctx.getImageData(0,0,c.width,c.height),d=im.data,s=Number($('lightStrength').value)/100;for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;const l=(.2126*d[i]+.7152*d[i+1]+.0722*d[i+2])/255;const delta=255*s*(.32*Math.pow(1-l,2)*Math.sqrt(l)-.12*Math.pow(l,5));for(let k=0;k<3;k++)d[i+k]=Math.max(0,Math.min(255,d[i+k]+delta));}ctx.putImageData(im,0,0);}
+ return c;
+}
+let subjectRect=null;
+function clearSubjectRect(){subjectRect=null;const el=$('subjectBox');if(el)el.hidden=true;}
+function initSubjectSelection(){
+ const img=els.sourceImg,wrap=$('subjectWrap'),box=$('subjectBox'),toggle=$('selectSubject');let start=null;
+ function point(e){const r=img.getBoundingClientRect();return {x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};}
+ function paint(){if(!subjectRect)return;box.hidden=false;Object.assign(box.style,{left:subjectRect.x*100+'%',top:subjectRect.y*100+'%',width:subjectRect.w*100+'%',height:subjectRect.h*100+'%'});}
+ toggle.onclick=()=>{const active=toggle.getAttribute('aria-pressed')!=='true';toggle.setAttribute('aria-pressed',String(active));toggle.textContent=active?'完成框选':'框选主体';wrap.style.touchAction=active?'none':'';};
+ wrap.addEventListener('pointerdown',e=>{if(toggle.getAttribute('aria-pressed')!=='true')return;e.preventDefault();start=point(e);wrap.setPointerCapture(e.pointerId);});
+ wrap.addEventListener('pointermove',e=>{if(!start)return;const p=point(e);subjectRect={x:Math.min(p.x,start.x),y:Math.min(p.y,start.y),w:Math.abs(p.x-start.x),h:Math.abs(p.y-start.y)};paint();});
+ wrap.addEventListener('pointerup',()=>{if(!start)return;start=null;if(!subjectRect||subjectRect.w<.01||subjectRect.h<.01)clearSubjectRect();refreshDisplay();});
+ wrap.addEventListener('pointercancel',()=>{start=null;});
+ $('clearSubject').onclick=()=>{clearSubjectRect();refreshDisplay();};
+ for(const id of ['autoLight','largestSubject','lightStrength'])$(id).addEventListener('input',()=>{$('lightStrengthVal').textContent=$('lightStrength').value+'%';refreshDisplay();});
+}
+initSubjectSelection();
