@@ -925,7 +925,12 @@ function initSubjectSelection(){
  wrap.addEventListener('pointerup',()=>{if(!start)return;start=null;if(!subjectRect||subjectRect.w<.01||subjectRect.h<.01)clearSubjectRect();refreshDisplay();});
  wrap.addEventListener('pointercancel',()=>{start=null;});
  $('clearSubject').onclick=()=>{clearSubjectRect();refreshDisplay();};
- for(const id of ['autoLight','largestSubject','lightStrength','autoStraighten','rotationAdjust'])$(id).addEventListener('input',()=>{$('lightStrengthVal').textContent=$('lightStrength').value+'%';refreshDisplay();});
+ for(const id of ['autoLight','largestSubject','autoStraighten'])$(id).addEventListener('change',refreshDisplay);
+ for(const id of ['lightStrength','rotationAdjust']){
+ const el=$(id);el.style.touchAction='pan-y';el.style.minHeight='36px';
+ el.addEventListener('input',()=>{$('lightStrengthVal').textContent=$('lightStrength').value+'%';$('rotationVal').textContent=$('rotationAdjust').value+'°';});
+ el.addEventListener('change',()=>requestAnimationFrame(refreshDisplay));
+ }
 }
 initSubjectSelection();
 
