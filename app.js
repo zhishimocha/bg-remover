@@ -359,7 +359,7 @@ function bounds(src) {
  const result=r<0?[0,0,c.width,c.height]:[l,t,r-l+1,b-t+1];boundsCache.set(src,result);return result;
 }
 function composeCanvas(src,c,fg=true) {
- if(fg)src=enhanceSubject(src,src===state.editCanvas);
+ if(fg){src=enhanceSubject(src,src===state.editCanvas);src=straightenSubject(src);}
  const [w,h]=dimensions(src);c.width=w;c.height=h;
  const ctx=c.getContext('2d');
  if(fg&&(els.applyBg.checked||els.format.value==='image/jpeg'))paintBackground(ctx,els.bgKindSelect.value,{color:els.bgColor.value,gradientFrom:els.bgGradFrom.value,gradientTo:els.bgGradTo.value,imageBitmap:state.bgImageBitmap},w,h);
@@ -919,12 +919,27 @@ function initSubjectSelection(){
  const img=els.sourceImg,wrap=$('subjectWrap'),box=$('subjectBox'),toggle=$('selectSubject');let start=null;
  function point(e){const r=img.getBoundingClientRect();return {x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};}
  function paint(){if(!subjectRect)return;box.hidden=false;Object.assign(box.style,{left:subjectRect.x*100+'%',top:subjectRect.y*100+'%',width:subjectRect.w*100+'%',height:subjectRect.h*100+'%'});}
- toggle.onclick=()=>{const active=toggle.getAttribute('aria-pressed')!=='true';toggle.setAttribute('aria-pressed',String(active));toggle.textContent=active?'完成框选':'框选主体';wrap.style.touchAction=active?'none':'';};
- wrap.addEventListener('pointerdown',e=>{if(toggle.getAttribute('aria-pressed')!=='true')return;e.preventDefault();start=point(e);wrap.setPointerCapture(e.pointerId);});
+ toggle.onclick=()=>{const active=toggle.getAttribute('aria-pressed')!=='true';toggle.setAttribute('aria-pressed',String(active));toggle.textContent=active?'完成框选':'框选主体';wrap.style.touchAction=active?'none':'';img.style.touchAction=active?'none':'';toggle.style.background=active?'#6366f1':'';toggle.style.color=active?'white':'';wrap.style.outline=active?'2px solid #818cf8':'';};
+ wrap.addEventListener('pointerdown',e=>{if(toggle.getAttribute('aria-pressed')!=='true')return;e.preventDefault();start=point(e);try{wrap.setPointerCapture(e.pointerId);}catch{}});
  wrap.addEventListener('pointermove',e=>{if(!start)return;const p=point(e);subjectRect={x:Math.min(p.x,start.x),y:Math.min(p.y,start.y),w:Math.abs(p.x-start.x),h:Math.abs(p.y-start.y)};paint();});
  wrap.addEventListener('pointerup',()=>{if(!start)return;start=null;if(!subjectRect||subjectRect.w<.01||subjectRect.h<.01)clearSubjectRect();refreshDisplay();});
  wrap.addEventListener('pointercancel',()=>{start=null;});
  $('clearSubject').onclick=()=>{clearSubjectRect();refreshDisplay();};
- for(const id of ['autoLight','largestSubject','lightStrength'])$(id).addEventListener('input',()=>{$('lightStrengthVal').textContent=$('lightStrength').value+'%';refreshDisplay();});
+ for(const id of ['autoLight','largestSubject','lightStrength','autoStraighten','rotationAdjust'])$(id).addEventListener('input',()=>{$('lightStrengthVal').textContent=$('lightStrength').value+'%';refreshDisplay();});
 }
 initSubjectSelection();
+
+function straightenSubject(src){
+ const manual=Number($('rotationAdjust').value)||0,auto=$('autoStraighten').checked;
+ if(!auto&&!manual)return src;
+ let angle=0;
+ if(auto){
+ const w=Math.min(320,src.width),h=Math.max(1,Math.round(src.height*w/src.width)),c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d');ctx.drawImage(src,0,0,w,h);const d=ctx.getImageData(0,0,w,h).data;
+ let n=0,sx=0,sy=0,xx=0,yy=0,xy=0;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(d[(y*w+x)*4+3]<128)continue;n++;sx+=x;sy+=y;xx+=x*x;yy+=y*y;xy+=x*y;}
+ if(n){const vx=xx/n-(sx/n)**2,vy=yy/n-(sy/n)**2,cov=xy/n-sx*sy/n;const ratio=Math.hypot(vx-vy,2*cov)/Math.max(1,vx+vy);if(ratio>.12){let a=.5*Math.atan2(2*cov,vx-vy)*180/Math.PI;let correction=-a+Math.round(a/90)*90;if(Math.abs(correction)<=18)angle=correction;}}
+ }
+ angle+=manual;if(Math.abs(angle)<.15)return src;
+ const r=angle*Math.PI/180,c=document.createElement('canvas');c.width=Math.ceil(Math.abs(src.width*Math.cos(r))+Math.abs(src.height*Math.sin(r)));c.height=Math.ceil(Math.abs(src.width*Math.sin(r))+Math.abs(src.height*Math.cos(r)));const ctx=c.getContext('2d');ctx.translate(c.width/2,c.height/2);ctx.rotate(r);ctx.drawImage(src,-src.width/2,-src.height/2);return c;
+}
+$('rotationAdjust').addEventListener('input',()=>{$('rotationVal').textContent=$('rotationAdjust').value+'°';});
